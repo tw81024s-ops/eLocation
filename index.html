@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="build-version" content="20260703-AA2">
+<meta name="build-version" content="20260703-AA3">
 <title>駕駛行為安全管理看板</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2468,11 +2468,33 @@ function renderIdle(){
         '目前篩選:<b style="font-family:var(--mono)">從 '+(fromV||'無')+' 到 '+(toV||'無')+'</b><br>'+
         '<span style="color:var(--accent);font-weight:700">→ 請調整上方「從」「到」日期,或用「時間範圍」下拉切「最近 1 個月」/「依上方期間」查看更多資料</span>'+
       '</div>'+
-      '<button class="btn primary" id="idlResetDate" style="margin-top:16px">📅 切到最新有資料日期('+esc(dsMax)+')</button>'+
+      '<div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'+
+        '<button class="btn primary" id="idlResetDate" type="button">📅 切到最新有資料日期('+esc(dsMax)+')</button>'+
+        '<button class="btn ghost" id="idlResetAll" type="button">🔄 一鍵重置所有篩選</button>'+
+      '</div>'+
     '</div></div>';
     if($('#idlResetDate'))$('#idlResetDate').onclick=()=>{
       ['idlDateFrom','idlDateTo','idlDateFromR','idlDateToR'].forEach(id=>{const el=$('#'+id);if(el)el.value=dsMax;});
       _idlDateDefaulted=true;renderIdle();
+    };
+    if($('#idlResetAll'))$('#idlResetAll').onclick=()=>{
+      // 重置多選:課別 / 站所
+      ['idlCourse','idlBranch'].forEach(id=>{
+        if(msAllOpts[id]){msState[id]=new Set(msAllOpts[id]);msWasAll[id]=true;msRender(id);}
+      });
+      // 重置日期 · 拉到最新
+      ['idlDateFrom','idlDateTo','idlDateFromR','idlDateToR'].forEach(id=>{const el=$('#'+id);if(el)el.value=dsMax;});
+      _idlDateDefaulted=true;
+      // 重置程度、處置篩選、搜尋
+      if($('#idlSev'))$('#idlSev').value='';
+      if($('#idlDisc'))$('#idlDisc').checked=false;
+      if($('#idleSearch'))$('#idleSearch').value='';
+      // 重置時間範圍到「依上方期間」
+      setTabRange('idle','period');
+      if($('#idlRange'))$('#idlRange').value='period';
+      if($('#idlRangeRank'))$('#idlRangeRank').value='period';
+      renderIdle();
+      toast('已重置篩選','所有課別/站所/日期/程度已回全部','ok');
     };
     return;
   }
@@ -3189,7 +3211,49 @@ function renderSpeed(){
   if(brF)recs=recs.filter(r=>r.branch===brF);
   recs=recs.filter(sevFilter);
   if(onlyDisc){const has=v=>{v=txt(v);return v&&v!=='-';};recs=recs.filter(r=>has(r.disposal)||has(r.disc));}
-  if(!recs.length){box.innerHTML='<div class="empty"><h3>無超速資料</h3><p>匯入「異常明細表」後，這裡會以表格列出每筆超速；程度依 Excel 公式自動分類，處置／懲處可在表格內直接設定。</p></div>';return;}
+  if(!recs.length){
+    // 分辨:是本期真的沒超速資料,還是篩選後空的
+    const anyRawSpeed=ANOM.records.some(r=>r.behavior&&r.behavior.includes('超速')&&inPeriod(r.date));
+    if(!anyRawSpeed){
+      box.innerHTML='<div class="empty"><h3>無超速資料</h3><p>匯入「異常明細表」後,這裡會以表格列出每筆超速;程度依 Excel 公式自動分類,處置／懲處可在表格內直接設定。</p></div>';
+    }else{
+      // 蒐集目前的篩選狀態說明
+      const _reasons=[];
+      const _totalCrs=(msAllOpts['spCourse']||[]).length,_curCrs=msState['spCourse']?msState['spCourse'].size:_totalCrs;
+      const _totalBr=(msAllOpts['spBranch']||[]).length,_curBr=msState['spBranch']?msState['spBranch'].size:_totalBr;
+      if(_totalCrs>0&&_curCrs<_totalCrs)_reasons.push('課別只選了 '+_curCrs+' / '+_totalCrs+' 個');
+      if(_totalBr>0&&_curBr<_totalBr)_reasons.push('站所只選了 '+_curBr+' / '+_totalBr+' 個');
+      if(minSev==='中度')_reasons.push('程度限制:中度以上');
+      else if(minSev==='重度')_reasons.push('程度限制:重度以上');
+      else if(minSev==='嚴重')_reasons.push('程度限制:僅嚴重');
+      if(dF)_reasons.push('日期只看:'+dF);
+      if(onlyDisc)_reasons.push('僅顯示已設定處置');
+      const _rangeCode=getTabRange('speed');
+      if(_rangeCode==='1w')_reasons.push('時間範圍:最近 7 天');
+      else if(_rangeCode==='1m')_reasons.push('時間範圍:最近 1 個月');
+      else if(_rangeCode==='3m')_reasons.push('時間範圍:最近 3 個月');
+      box.innerHTML='<div class="card"><div style="text-align:center;padding:40px 24px">'+
+        '<div style="font-size:16px;color:var(--txt);font-weight:700;margin-bottom:12px">目前篩選範圍內沒有超速資料</div>'+
+        '<div style="font-size:13px;color:var(--muted);line-height:1.9;margin-bottom:8px">本期共有 <b style="color:var(--accent);font-family:var(--mono)">'+fi(ANOM.records.filter(r=>r.behavior&&r.behavior.includes('超速')&&inPeriod(r.date)).length)+'</b> 筆超速資料,但被下方條件篩掉:</div>'+
+        (_reasons.length?'<div style="display:inline-block;text-align:left;background:var(--panel);padding:10px 18px;border-radius:8px;margin-bottom:16px;font-size:12.5px;color:var(--txt);line-height:1.9">'+_reasons.map(r=>'• '+esc(r)).join('<br>')+'</div>':'')+
+        '<div style="margin-top:12px"><button class="btn primary" id="spResetFilters" type="button">🔄 一鍵重置所有篩選</button></div>'+
+      '</div></div>';
+      const btn=$('#spResetFilters');
+      if(btn)btn.onclick=()=>{
+        ['spCourse','spBranch'].forEach(id=>{
+          if(msAllOpts[id]){msState[id]=new Set(msAllOpts[id]);msWasAll[id]=true;msRender(id);}
+        });
+        if($('#spSev'))$('#spSev').value='';
+        if($('#spDate'))$('#spDate').value='';
+        if($('#spDisc'))$('#spDisc').checked=false;
+        setTabRange('speed','period');
+        if($('#spRange'))$('#spRange').value='period';
+        renderSpeed();
+        toast('已重置篩選','所有課別/站所/程度/時間範圍已回全部','ok');
+      };
+    }
+    return;
+  }
   const sevRank={正常:0,輕度:1,中度:2,重度:3,嚴重:4};
   const drvCount={};recs.forEach(r=>{drvCount[r.branch+'|'+r.driver]=(drvCount[r.branch+'|'+r.driver]||0)+1;});
   // 排序

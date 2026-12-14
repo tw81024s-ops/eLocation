@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="build-version" content="20260703-AA3">
+<meta name="build-version" content="20260703-AA4">
 <title>駕駛行為安全管理看板</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,8 +26,8 @@
   const IMPORT_PASSCODE= "";              // 選填：設定後，匯入前需輸入此通行碼（簡易防呆，非正式權限）
   const AUTO_REFRESH_SEC = 45;            // 每隔幾秒自動向後台抓最新資料
   // 超速明細「行為處置 / 行政懲處」下拉選項（已對齊 Excel 公式用語；可自行增減，選「其他…」可手動輸入）
-  const DISPOSAL_OPTIONS   = ["面談單","改善單","/扣牌","口頭告誡","教育訓練"];
-  const DISCIPLINE_OPTIONS = ["申誡","記過","大過+","警告"];
+  const DISPOSAL_OPTIONS   = ["口頭教育","面談單","改善單","直屬主管教育宣導","教育訓練"];
+  const DISCIPLINE_OPTIONS = ["申誡乙支","小過乙支","大過乙支+調整載具(調離現職)","警告"];
 </script>
 <!-- ============================================================
      ⬆⬆⬆  設定區結束  ⬆⬆⬆
@@ -716,8 +716,8 @@ details.msf>.mspanel{display:none;position:absolute;top:calc(100% + 4px);left:0;
       <button class="btn" id="idleExport">匯出 CSV</button>
       <div class="field" style="margin:0"><input type="text" id="idleSearch" placeholder="搜尋駕駛／車號／站所…" style="min-width:200px"></div>
       <div class="legend">
-        <span><span class="dot" style="background:var(--t-light)"></span>輕度(A) ≤1時30分</span>
-        <span><span class="dot" style="background:var(--t-mod)"></span>中度(B) 1時31分~2時24分</span>
+        <span><span class="dot" style="background:var(--t-light)"></span>輕度(A) ≤1時29分</span>
+        <span><span class="dot" style="background:var(--t-mod)"></span>中度(B) 1時30分~2時24分</span>
         <span><span class="dot" style="background:var(--t-severe)"></span>重度(C) ≥2時25分</span>
       </div>
     </div>
@@ -1124,34 +1124,34 @@ function parsePerfAOA(aoa){
 loadPerf();
 /* === Excel「公式」分類：依 法定限速級距 + 超過km 判定異常程度 === */
 const SEV_CODE={正常:'',輕度:'A',中度:'B',重度:'C',嚴重:'D'};
-const SUGGEST_DISP={正常:'',輕度:'',中度:'面談單',重度:'改善單',嚴重:'/扣牌'};
-const SUGGEST_DISC={正常:'',輕度:'',中度:'申誡',重度:'記過',嚴重:'大過+'};
+const SUGGEST_DISP={正常:'',輕度:'口頭教育',中度:'面談單',重度:'改善單',嚴重:'改善單'};
+const SUGGEST_DISC={正常:'',輕度:'',中度:'申誡乙支',重度:'小過乙支',嚴重:'大過乙支+調整載具(調離現職)'};
 /* === 超速分級規則(可透過「分級規則」頁籤自訂,存 localStorage) === */
-const SPEED_RULES_KEY='fleet_speed_rules_v1';
+const SPEED_RULES_KEY='fleet_speed_rules_v2';  // 2026-12 部長新規範 · 改版號讓舊自訂規則失效
 const SPEED_RULES_DEFAULT={
   ts:0,
   city:{limits:[40,50,60],rows:[
-    {code:'A',name:'輕度',lo:0, hi:19,  proc:'提醒注意', disc:'-',    rule:'-'},
-    {code:'B',name:'中度',lo:20,hi:29,  proc:'面談單',   disc:'申誡', rule:'第45條第3項'},
-    {code:'C',name:'重度',lo:30,hi:39,  proc:'改善單',   disc:'記過', rule:'第46條第1項'},
-    {code:'D',name:'嚴重',lo:40,hi:null,proc:'/扣牌',    disc:'大過+',rule:'第47條第4項'}
+    {code:'A',name:'輕度',lo:0, hi:19,  proc:'口頭教育', disc:'-',        rule:'-'},
+    {code:'B',name:'中度',lo:20,hi:29,  proc:'面談單',   disc:'申誡乙支', rule:'第45條第3項'},
+    {code:'C',name:'重度',lo:30,hi:34,  proc:'改善單',   disc:'小過乙支', rule:'第46條第1項'},
+    {code:'D',name:'嚴重',lo:35,hi:null,proc:'改善單',   disc:'大過乙支+調整載具(調離現職)',rule:'第47條第4項'}
   ]},
   fast:{limits:[70,80,90],rows:[
-    {code:'A',name:'輕度',lo:0, hi:10,  proc:'提醒注意',    disc:'-',    rule:'-'},
-    {code:'B',name:'中度',lo:11,hi:20,  proc:'面談單',      disc:'申誡', rule:'第45條第3項'},
-    {code:'C',name:'重度',lo:21,hi:30,  proc:'改善單',      disc:'記過', rule:'第46條第1項'},
-    {code:'D',name:'嚴重',lo:31,hi:null,proc:'改善單/扣牌', disc:'大過+',rule:'第47條第4項'}
+    {code:'A',name:'輕度',lo:0, hi:10,  proc:'口頭教育', disc:'-',        rule:'-'},
+    {code:'B',name:'中度',lo:11,hi:20,  proc:'面談單',   disc:'申誡乙支', rule:'第45條第3項'},
+    {code:'C',name:'重度',lo:21,hi:30,  proc:'改善單',   disc:'小過乙支', rule:'第46條第1項'},
+    {code:'D',name:'嚴重',lo:31,hi:null,proc:'改善單',   disc:'大過乙支+調整載具(調離現職)',rule:'第47條第4項'}
   ]},
   hwy:{limits:[100,110],rows:[
-    {code:'A',name:'輕度',lo:0, hi:10,  proc:'提醒注意',    disc:'-',    rule:'-'},
-    {code:'B',name:'中度',lo:11,hi:15,  proc:'面談單',      disc:'申誡', rule:'第45條第3項'},
-    {code:'C',name:'重度',lo:16,hi:20,  proc:'改善單',      disc:'記過', rule:'第46條第1項'},
-    {code:'D',name:'嚴重',lo:21,hi:null,proc:'改善單/扣牌', disc:'大過+',rule:'第47條第4項'}
+    {code:'A',name:'輕度',lo:0, hi:10,  proc:'口頭教育', disc:'-',        rule:'-'},
+    {code:'B',name:'中度',lo:11,hi:15,  proc:'面談單',   disc:'申誡乙支', rule:'第45條第3項'},
+    {code:'C',name:'重度',lo:16,hi:20,  proc:'改善單',   disc:'小過乙支', rule:'第46條第1項'},
+    {code:'D',name:'嚴重',lo:21,hi:null,proc:'改善單',   disc:'大過乙支+調整載具(調離現職)',rule:'第47條第4項'}
   ]},
   idle:{limits:[],rows:[
-    {code:'A',name:'輕度',lo:0,  hi:90, proc:'口頭告誡',disc:'-',  rule:'-'},
-    {code:'B',name:'中度',lo:91, hi:144,proc:'面談單',  disc:'申誡',rule:'內規'},
-    {code:'C',name:'重度',lo:145,hi:null,proc:'改善單', disc:'記過',rule:'內規'}
+    {code:'A',name:'輕度',lo:0,  hi:89, proc:'直屬主管教育宣導',disc:'-',       rule:'-'},
+    {code:'B',name:'中度',lo:90, hi:144,proc:'面談單',          disc:'申誡乙支',rule:'內規'},
+    {code:'C',name:'重度',lo:145,hi:null,proc:'改善單',         disc:'小過乙支',rule:'內規'}
   ]}
 };
 let SPEED_RULES=JSON.parse(JSON.stringify(SPEED_RULES_DEFAULT));
@@ -2172,15 +2172,16 @@ function refreshIdle(){
   IDLE=ir.map(r=>[txt(r.branch),txt(r.plate),txt(r.driver),num(r.over),txt(r.time),txt(r.location)]);
   const ds=[...new Set(ir.map(r=>txt(r.date)).filter(Boolean))].sort();IDLE_DATE=ds[ds.length-1]||'';
 }
-// 怠速分級：依「每位駕駛累計怠速時數」分 A/B/C（單位：分鐘；90=1時30分、145=2時25分）
+// 怠速分級：依「每位駕駛累計怠速時數」分 A/B/C（單位：分鐘；89 分以下 A、90~144 B、145 以上 C）
 const IDLE_RULE=[
-  {code:'A',name:'輕度',color:'var(--t-light)',range:'≤ 1時30分',disp:'提醒注意',disc:'—',rule:'—'},
-  {code:'B',name:'中度',color:'var(--t-mod)',range:'1時31分 ~ 2時24分',disp:'面談單',disc:'申誡',rule:'第四十五條第三項'},
-  {code:'C',name:'重度',color:'var(--t-severe)',range:'≥ 2時25分',disp:'改善單',disc:'記過',rule:'第四十六條第一項'}
+  {code:'A',name:'輕度',color:'var(--t-light)',range:'≤ 1時29分',disp:'直屬主管教育宣導',disc:'—',rule:'—'},
+  {code:'B',name:'中度',color:'var(--t-mod)',range:'1時30分 ~ 2時24分',disp:'面談單',disc:'申誡乙支',rule:'第四十五條第三項'},
+  {code:'C',name:'重度',color:'var(--t-severe)',range:'≥ 2時25分',disp:'改善單',disc:'小過乙支',rule:'第四十六條第一項'}
 ];
 const _IDLE_COLORS={A:'var(--t-light)',B:'var(--t-mod)',C:'var(--t-severe)'};
-const _IDLE_RANGES={A:'≤ 1時30分',B:'1時31分 ~ 2時24分',C:'≥ 2時25分'};
+const _IDLE_RANGES={A:'≤ 1時29分',B:'1時30分 ~ 2時24分',C:'≥ 2時25分'};
 function idleTierByMin(min){
+  min=Math.floor(num(min));  // 89.9 分仍算 89 分以下
   const rows=(SPEED_RULES&&SPEED_RULES.idle&&SPEED_RULES.idle.rows)||[];
   for(const r of rows){
     const hit=(r.hi===null||r.hi===undefined)?min>=r.lo:(min>=r.lo&&min<=r.hi);
@@ -2447,7 +2448,7 @@ function renderIdle(){
       if($('#idlViewBar'))$('#idlViewBar').style.display='none';
       box.innerHTML='<div class="card"><div style="text-align:center;padding:54px 24px">'+
         '<div style="font-size:16px;color:var(--txt);font-weight:700;margin-bottom:8px">尚未匯入怠速資料</div>'+
-        '<div style="font-size:13px;color:var(--muted);line-height:1.7">點上方「匯入怠速 Excel」載入怠速明細（需含「分公司／車號／駕駛／持續時間」欄位）。匯入後會跟超速一樣<b>上傳到雲端</b>，其他人開啟也看得到。<br>分級依<b>每位駕駛累計怠速時數</b>：輕度（A）≤ 1時30分、中度（B）1時31分~2時24分、重度（C）≥ 2時25分。可一次匯入「依車輛」「依駕駛」兩份，系統自動去重。</div></div></div>';return;
+        '<div style="font-size:13px;color:var(--muted);line-height:1.7">點上方「匯入怠速 Excel」載入怠速明細（需含「分公司／車號／駕駛／持續時間」欄位）。匯入後會跟超速一樣<b>上傳到雲端</b>，其他人開啟也看得到。<br>分級依<b>每位駕駛累計怠速時數</b>：輕度（A）≤ 1時29分、中度（B）1時30分~2時24分、重度（C）≥ 2時25分。可一次匯入「依車輛」「依駕駛」兩份，系統自動去重。</div></div></div>';return;
     }
     // 情境 B · 有資料但目前 from/to 篩選後為空 → 保留工具列讓使用者改
     const _idlV=($('#idlView')?$('#idlView').value:null)||($('#idlView2')?$('#idlView2').value:null)||'detail';
